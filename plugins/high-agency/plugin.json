@@ -1,0 +1,31 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "high-agency",
+  "displayName": "High Agency",
+  "version": "0.17.0",
+  "description": "Lightweight high-agency coding with impact calibration, adaptive flash_lite/flash/pro subagent routing, targeted verification, and bounded autonomous iteration for Google Antigravity.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Ssojux2",
+    "url": "https://github.com/Ssojux2"
+  },
+  "homepage": "https://github.com/Ssojux2/high-agency-agy",
+  "repository": "https://github.com/Ssojux2/high-agency-agy",
+  "license": "MIT",
+  "keywords": [
+    "coding",
+    "autonomy",
+    "adaptive-routing",
+    "subagents",
+    "effort",
+    "verification",
+    "git-baseline",
+    "targeted-testing",
+    "debugging"
+  ],
+  "suggestedPrompts": [
+    "Run high-agency-doctor to check hooks, Python, Git, and subagent routing",
+    "Use high-agency-coding to fix this issue with targeted verification",
+    "Use bounded-autonomy to iterate until the acceptance checks pass"
+  ]
+}

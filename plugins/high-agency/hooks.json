@@ -1,0 +1,58 @@
+{
+  "high-agency-verification": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python ./hooks/verification_state.py",
+        "timeout": 12
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file|read_file|view_file|replace_file_content|multi_replace_file_content|write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/verification_state.py",
+            "timeout": 12
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file|read_file|view_file|replace_file_content|multi_replace_file_content|write_to_file|manage_task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/verification_state.py",
+            "timeout": 12
+          }
+        ]
+      }
+    ]
+  },
+  "high-agency-routing-observer": {
+    "PostToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/routing_observer.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "high-agency-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python ./hooks/stop_loop.py",
+        "timeout": 12
+      }
+    ]
+  }
+}
