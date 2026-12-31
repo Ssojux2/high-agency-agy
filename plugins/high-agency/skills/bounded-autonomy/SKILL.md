@@ -1,48 +1,35 @@
 ---
 name: bounded-autonomy
-description: >-
-  Use when the user asks Antigravity to keep working autonomously, iterate until done, fix until
-  tests pass, or run a bounded Ralph-style loop with objective or practically verifiable
-  acceptance criteria.
+description: Use when the user asks the agent to keep working autonomously, iterate until done, fix until tests pass, or run a bounded Ralph-style loop with objective or practically verifiable acceptance criteria.
 ---
 
 # Bounded Autonomy
 
-Continue useful work without turning the task into an unbounded loop.
+Keep working until the user's acceptance criteria are met, without turning the task into an open-ended loop.
 
-Reading this `SKILL.md` through `read_file` activates verification automatically when the plugin's `PreToolUse` hook is enabled. Before the first mutating pass, if automatic read activation was not used, run `python "<installed-plugin-root>/hooks/verification_state.py" --activate` via `run_command` using Python 3.10+ and this skill's actual installed root. Preserve an already active task. If hooks are unavailable, use manual verification and report the continuation guard as UNVERIFIED. Do not install an interpreter or change global settings automatically.
+## The goal of every pass
 
-Keep acceptance criteria anchored to the user's requested outcome. Clarify material gaps before dependent work; use a stated reversible assumption for low-risk choices. Do not add requirements or lower the completion bar just to keep the loop moving.
+Each pass leaves the task measurably closer to done: one more criterion with fresh evidence, written as a [`high-agency-unit`](../high-agency-unit/SKILL.md) unit. Which criterion to take next, and how, is your call.
 
-For each pass:
+The criteria stay the user's. Do not add requirements, and do not lower the bar to keep the loop moving. Settle reversible, low-risk gaps with a stated assumption; raise material ones before work that depends on them.
 
-1. pick the highest-value unresolved acceptance criterion;
-2. make one independently verifiable unit of progress, written per `high-agency-unit` (playbook, over-implementation checklist, unit report);
-3. verify only evidence invalidated by the pass, expanding to affected scope only on risk; reuse checks that already passed on an unchanged snapshot, and after a failure apply one fix plus one retest with at least one new test-data case (see `high-agency-coding` → "Run once, retest once, vary the data");
-4. on a feature branch, commit the verified unit (`high-agency-coding` → "Feature branch and PR"); open the PR only once, after the final pass;
-5. continue only after meaningful new progress.
+## When to stop
 
-## Loop budget
+- **Done** — every criterion has sufficient fresh evidence. Unused passes are not a reason to add features, cleanup, or tests.
+- **Blocked** — the next step needs something you do not have.
+- **Stalled** — the last pass produced no new progress or evidence, or the next one would repeat an approach that already failed. More passes do not make up for a reasoning problem; change the approach or the model (`high-agency-coding/references/model-routing.md`) instead.
 
-Use the smallest useful continuation budget:
+Report any criterion that is still unverified. Never weaken verification to manufacture success.
 
-- local/narrow fix: `max=1`
-- normal multi-step work: `max=3`
-- more than 3: only when clearly justified or explicitly requested
-- hard cap: 12
+## What the guard relies on
 
-Do not use more passes to compensate for weak reasoning. If the same underlying failure survives two evidence-based attempts, use the model/effort escalation policy from `high-agency-coding/references/model-routing.md` when available before asking for more iterations.
+Before the first mutating pass, switch the guard on as `high-agency-coding` describes (`hooks/verification_state.py --activate`). If hooks are unavailable, verify by hand and report the continuation guard as UNVERIFIED.
 
-## Continue
-
-If meaningful progress occurred, work remains, and the next step is actionable, end with:
+To ask for another pass, end the turn with:
 
 `<!-- high-agency:continue max=N -->`
 
-Keep `N` stable across continuation passes. If the continuation prompt says this is the final pass, do not emit another marker.
+- Choose the smallest `N` that fits the work: 1 for a narrow fix, 3 for ordinary multi-step work, more only when clearly justified or requested. The hooks cap it at 12.
+- Keep `N` the same across passes, and leave the marker off when the continuation prompt says the pass is final or when a stop condition above holds.
 
-Do not continue merely because the task is incomplete. Stop when blocked, when no new evidence/progress was produced, or when another pass would repeat the same approach.
-
-Stop when the acceptance criteria have sufficient fresh evidence; do not consume unused passes on speculative features, adjacent cleanup, or extra tests. If a criterion remains unverified, report it explicitly.
-
-Never weaken verification to manufacture success.
+On a feature branch, commit the verified unit after each pass and open the PR only once, after the final pass (`high-agency-coding` → "Feature work ends in a pull request").

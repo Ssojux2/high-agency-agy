@@ -8,7 +8,7 @@ description: >-
 
 # High Agency Doctor — Google Antigravity
 
-Use this read-only diagnostic procedure when asked to run `high-agency-doctor` or check High Agency installation and hooks. Do not run model probes unless the user explicitly asks for them (`--probe-models`).
+Goal: tell the user, without changing anything, whether this installation's guard and routing actually work, and which claims remain UNVERIFIED. The checks below are the evidence to gather; order and depth are your call. Do not run model probes unless the user explicitly asks for them (`--probe-models`).
 
 ## Prerequisites and safe settings
 

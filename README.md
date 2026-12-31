@@ -1,8 +1,10 @@
 # High Agency for Google Antigravity (`agy`)
 
-High Agency is a lightweight coding scaffold for **Google Antigravity** (`agy` CLI, Antigravity 2.0, and Antigravity IDE), adapted from [`Ssojux2/high-agency-claude-code`](https://github.com/Ssojux2/high-agency-claude-code). It uses the primary model's own capability first, then spends extra process, stronger subagent models (`flash_lite`, `flash`, `pro`), or deeper effort only where they materially improve correctness.
+High Agency is a lightweight coding scaffold for **Google Antigravity** (`agy` CLI, Antigravity 2.0, and Antigravity IDE), adapted from [`Ssojux2/high-agency-claude-code`](https://github.com/Ssojux2/high-agency-claude-code). It trusts the model: it states what a finished task looks like and leaves the method to the LLM, then spends extra process, stronger subagent models (`flash_lite`, `flash`, `pro`), or deeper effort only where they materially improve correctness.
 
-Current version: **0.17.0**
+Current version: **0.18.0**
+
+> **One repository for every harness.** The same skills are packaged for Claude Code and Codex, and as plain Agent Skills for any other harness, in [Ssojux2/high-agency](https://github.com/Ssojux2/high-agency). This repository mirrors `hosts/antigravity/` there, so either one installs the same Google Antigravity plugin.
 
 ## Prerequisites
 
@@ -47,68 +49,55 @@ To share the plugin inside a repository via version control, reference the `plug
 }
 ```
 
+## Goal-first guidance in 0.18.0
+
+Earlier releases told the model how to work: step-by-step playbooks, a ten-item diff checklist, a fixed retry recipe, and exact git command sequences. 0.18.0 is written for models that do that work well without being walked through it: every skill and role prompt now states the outcome and leaves the method to the model.
+
+| Skill | Before | Now |
+|---|---|---|
+| `high-agency-coding` | Invariants, handoff rules, retry policy, and review procedure | What done looks like, the judgment calls that belong to the model, and the three commitments the guard reads |
+| `high-agency-unit` | Five playbooks copied into context step by step, plus an over-implementation checklist | What a finished unit is, what each kind of unit has to show, and the unit report |
+| `bounded-autonomy` | A per-pass procedure | The goal of a pass and when to stop |
+| `branch-and-pr` | Exact command sequences | The outcome a reviewer should find, and the limits that never move |
+| Role agents | Rule lists | The result each role owes the main thread |
+
+What did not change:
+
+- **Hooks.** `hooks.json` and every hook script are byte-for-byte the same. The skills still give them what they read: activation on reading `SKILL.md` (or `--activate`), the five-line preflight with its `Impact:` line, and the `<!-- high-agency:continue max=N -->` marker.
+- **Routing structure.** The six roles, the five routes, and the T1–T4 unit tiers are the same. The routing reference now records what the tiers map to today.
+- **The lines that do not move.** Never weaken a check to get a pass, never touch changes that were in the tree before the task, never claim a model or check ran without evidence.
+
+This is an instruction change. It does not claim a measured quality or cost gain; that needs matched end-to-end runs with the scenarios in `evals/`.
+
 ## Core behavior
 
-`high-agency-coding` defaults to **single-agent execution with the current model**.
+`high-agency-coding` defaults to **single-agent execution with the current model**, and treats plan artifacts, TDD, worktrees, subagent fan-out, `/swarm`, full suites, and review stages as tools the model reaches for when they pay, not as stages.
 
-It does not require plan artifacts, mandatory TDD, worktrees, subagent fan-out, `/swarm`, full test suites, or review stages for routine tasks.
+A task is done when:
 
-## Unit difficulty tiers in 0.17.0
+- the requested behavior exists and the model has watched it work, on evidence produced after the last edit that could affect it;
+- the change is the size of the request;
+- the report says what changed, what proved it, and what is still open.
 
-Each `high-agency-unit` unit is graded by its hardest fact, and the grade picks the `invoke_subagent` `Model` tier when the unit is delegated or escalated:
+Larger work is split into units that each end in a check. A unit returns a five-line report (`Unit` / `Files` / `Check` / `Cut` / `Open`) and is graded T1–T4 by its hardest fact; the grade sets the `invoke_subagent` `Model` tier only when the unit is delegated:
 
 | Tier | Example | Antigravity execution |
 |---|---|---|
 | T1 mechanical | rename, caller migration, config edit | main thread; bulk → `high-agency-builder` on `flash` / low |
-| T2 standard | one module, data shape named, check known | main thread or `high-agency-builder` on `flash` / medium |
-| T3 hard | cross-module interface, concurrency, subtle algorithm, auth/data/migration boundary, unlocated root cause | `high-agency-builder` escalated with `Model: "pro"` / high |
-| T4 frontier | invariants across many subsystems, or two failed T3 fixes sharing a premise | tool-free `high-agency-advisor` (`pro`) sketches types, signatures, invariants, and unit order; units run at T2/T3 against the sketch |
+| T2 standard | one module, data shape and check known | main thread or `high-agency-builder` on `flash` / medium |
+| T3 hard | cross-module interface, concurrency, subtle algorithm, auth/data/migration boundary, unlocated root cause | `high-agency-builder` with `Model: "pro"` / high |
+| T4 frontier | invariants across many subsystems, or two failed T3 attempts sharing a premise | tool-free `high-agency-advisor` (`pro`) sketches; units run at T2/T3 against the sketch |
 
-Small units stay on the main thread regardless of tier; single-agent-first is unchanged. A unit moves up one tier after one fix and one retest fail, never down, and never runs on two tiers for the same question. Details: [`model-routing.md`](plugins/high-agency/skills/high-agency-coding/references/model-routing.md).
+Feature work lands on its own branch (`feat/…`, `fix/…`, `refactor/…`), with one Conventional Commits commit per verified unit, and finishes as an open pull request (a draft while anything is unverified), unless the user or repository instructions (`GEMINI.md`, `AGENTS.md`, `CONTRIBUTING.md`) say otherwise. The main thread owns git; delegates never branch, commit, or push. Details: [`branch-and-pr.md`](plugins/high-agency/skills/high-agency-coding/references/branch-and-pr.md).
 
-## Feature branch and PR in 0.16.0
+## Release history
 
-Feature work runs on its own branch and ends in an open pull request unless the user or repository instructions (`GEMINI.md`, `AGENTS.md`, `CONTRIBUTING.md`) say otherwise:
-
-| Step | When | What happens |
-|---|---|---|
-| Branch | after read-only inspection, before verification activation | switch to `feat/<slug>` (or `fix/`, `refactor/`) off the default branch |
-| Commit | after each unit's check passes | stage only that unit's files; Conventional Commits message |
-| PR | after the Finish checks | `git push -u` and `gh pr create` against the default branch; `--draft` while anything is unverified |
-
-The main thread owns every git step; delegated builders never branch, commit, or push. Pre-existing uncommitted changes are never stashed, discarded, or staged. Details: [`branch-and-pr.md`](plugins/high-agency/skills/high-agency-coding/references/branch-and-pr.md).
-
-## Direction vs unit layers in 0.15.0
-
-Two progressive-disclosure skills split direction from implementation:
-
-| Layer | Skill | Owns |
-|---|---|---|
-| Direction | `high-agency-coding` | Outcome and acceptance criteria, material assumptions, five-line unified preflight, route, Impact budget and drift, verification budget, finish. |
-| Unit | `high-agency-unit` | How one unit of code is written: feature / bug-fix / refactor / perf / prototype playbooks, data shape first, guards at boundaries only, behavior-level tests, and an over-implementation checklist run on the diff. |
-
-Handoff contract: direction passes down the acceptance criteria the unit owns, the preflight `Impact:` line with the write boundary, and the allowed verification scope. The unit returns a five-line report (`Unit` / `Files` / `Check` / `Cut` / `Open`).
-
-## Retest policy in 0.14.0
-
-Verification runs are bounded by evidence, not by guard reminders or continuation passes:
-
-| Situation | Behavior |
+| Version | Change |
 |---|---|
-| Check passed and nothing changed since | Reuse the pass; no repeat run. |
-| Check failed | One focused fix, then one retest with at least one new data case. A second failure ends the retry loop: report or escalate. |
-| More confidence needed | Add distinct test data (representative, boundary, invalid/edge, regression) in a single run instead of repeating the same run. |
+| 0.18.0 | Skills and role prompts rewritten as goal statements; routing reference records the current tier mapping. Hooks unchanged. |
+| 0.17.0 | Initial Antigravity release, with unit difficulty tiers T1–T4. |
 
-The `PreToolUse` verification hook enforces the first two rows via Antigravity's `{"decision": "deny", "reason": "..."}` contract: an identical verification command on an unchanged snapshot — after a pass, or after a failure with no fix — is denied once with guidance. Issuing the exact same command a second time runs it, so explicit user-requested repeats and external environment fixes are never permanently blocked.
-
-## Coding principles in 0.13.0
-
-| Principle | Behavior |
-|---|---|
-| Think before coding | Inspect contracts, state material assumptions, and resolve consequential ambiguity; proceed on reasonable reversible defaults. |
-| Simplicity first | Build the smallest complete solution and avoid speculative features, dependencies, configuration, or abstractions. |
-| Surgical changes | Keep edits tied to the requested outcome, preserve surrounding style, and clean up only code made unused by this change. |
-| Goal-driven execution | Choose observable acceptance criteria and checks that can expose a wrong result; finish with sufficient fresh evidence. |
+Inherited from the Claude Code plugin: feature branch and pull request (0.16.0), direction and unit layers (0.15.0), denial of one identical verification rerun that cannot add evidence (0.14.0, still enforced by the hook), and explicit assumptions with proportional change (0.13.0).
 
 ## Adaptive Antigravity subagent routing
 
@@ -123,7 +112,9 @@ When delegation has real leverage, the plugin bundles six custom subagents (`plu
 | `high-agency-advisor` | `pro` / medium | `[]` (tool-free) | ambitious codebase-wide strategy and T4 unit sketches |
 | `high-agency-deep-critic` | `pro` / xhigh | `[]` (tool-free) | rare security/high-impact/long-horizon reasoning escalation |
 
-Before the first code/config mutation, High Agency emits one unified preflight from the same read-only inspection:
+As observed on agy 1.5.13 and later (reviewed 2026-12-31), `flash_lite` maps to Gemini 3.5 Flash-Lite, `flash` to Gemini 4 Hydrogen (High), and `pro` to Gemini 4 Hydrogen (XHigh). Agent files and `invoke_subagent` accept tiers only, so the roles follow later mappings without a plugin update; when the main conversation already runs a stronger model, `inherit` is the stronger choice.
+
+Before the first code/config mutation, the model states scope and route once:
 
 ```text
 Preflight: <short task-shape summary>

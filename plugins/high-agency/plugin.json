@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "high-agency",
   "displayName": "High Agency",
-  "version": "0.17.0",
-  "description": "Lightweight high-agency coding with impact calibration, adaptive flash_lite/flash/pro subagent routing, targeted verification, and bounded autonomous iteration for Google Antigravity.",
+  "version": "0.18.0",
+  "description": "Goal-first coding guidance that trusts the model: clear outcomes, impact calibration, flash_lite/flash/pro subagent roles, evidence-based verification, and bounded autonomous iteration for Google Antigravity.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Ssojux2",
@@ -15,6 +15,7 @@
   "keywords": [
     "coding",
     "autonomy",
+    "goal-oriented",
     "adaptive-routing",
     "subagents",
     "effort",

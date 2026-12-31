@@ -23,22 +23,24 @@ class AgyDoctorAndFreshnessTests(unittest.TestCase):
         self.assertIn("--report --conversation-id", text)
         self.assertIn("agy plugin list --json", text)
 
-    def test_explicit_fallbacks_exist_without_swarm_auto_activation(self):
+    def test_fallbacks_end_on_inherit_without_swarm_auto_activation(self):
         text = ROUTING.read_text(encoding="utf-8")
-        self.assertIn("Explicit fallback chains", text)
-        for tier in ("flash_lite", "flash", "pro", "inherit"):
-            self.assertIn(tier, text)
-        self.assertIn("Never start `/swarm` unprompted", text)
+        section = text[text.index("## When a tier is unavailable"):text.index("## Evidence")]
+        chains = [line for line in section.splitlines() if line.startswith("- ")]
+        self.assertEqual(len(chains), 4)
+        for chain in chains:
+            self.assertTrue(chain.endswith("`inherit`"), chain)
+        self.assertIn("Fall back once", section)
+        self.assertIn("Do not start `/swarm` unprompted", text)
 
-    def test_tier_schema_discipline_and_bounded_retries(self):
+    def test_tier_schema_discipline(self):
         skill = SKILL.read_text(encoding="utf-8")
         routing = ROUTING.read_text(encoding="utf-8")
-        self.assertIn("Before a non-DIRECT preflight", skill)
-        self.assertIn("DIRECT tasks do not need a model lookup", skill)
-        self.assertIn("exact model ID only when the schema allows it", routing)
-        self.assertIn("latest availability unverified", routing)
-        self.assertIn("at most one refresh and one supported fallback attempt", routing)
-        self.assertIn("never fabricate a full model ID", routing)
+        self.assertIn("need no model lookup", skill)
+        self.assertIn("references/model-routing.md", skill)
+        self.assertIn("Pass a tier, not a versioned model string", routing)
+        self.assertIn("never write a discovered model string into the plugin", routing)
+        self.assertIn("no API key, SDK install, paid model probe", routing)
 
 
 if __name__ == "__main__":

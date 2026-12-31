@@ -11,7 +11,7 @@ class AgyPluginContractTests(unittest.TestCase):
         manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
         self.assertEqual(manifest["name"], "high-agency")
-        self.assertEqual(manifest["version"], "0.17.0")
+        self.assertEqual(manifest["version"], "0.18.0")
         self.assertTrue((PLUGIN / manifest["logo"]).is_file())
         self.assertNotIn("commands", manifest)
         self.assertNotIn("agents", manifest)
