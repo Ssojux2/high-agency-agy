@@ -4,6 +4,8 @@ High Agency is a lightweight coding scaffold for **Google Antigravity** (`agy` C
 
 Current version: **0.18.0**
 
+> **One repository for every harness.** The same skills are packaged for Claude Code and Codex, and as plain Agent Skills for any other harness, in [Ssojux2/high-agency](https://github.com/Ssojux2/high-agency). This repository mirrors `hosts/antigravity/` there, so either one installs the same Google Antigravity plugin.
+
 ## Prerequisites
 
 - **Google Antigravity (`agy`)** with native plugin and lifecycle hook support.
