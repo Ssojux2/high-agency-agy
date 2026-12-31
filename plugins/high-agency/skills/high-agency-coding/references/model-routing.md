@@ -1,120 +1,97 @@
-# Adaptive Model and Effort Routing — Google Antigravity
+# Model routing — Google Antigravity
 
-Load this reference only when delegation is justified by the parent skill.
+Read this when a task may be better served by another model or agent than the current main thread. It lists what this harness offers. Whether to use any of it is your judgment.
 
-## Contents
+## Goal
 
-- [Tier schema and model selection](#tier-schema-and-model-selection)
-- [Runtime evidence](#runtime-evidence)
-- [Available roles](#available-roles)
-- [Stage guidance and unit tiers](#stage-guidance)
-- [Explicit fallback chains](#explicit-fallback-chains)
-- [Delegation budget and handoff packet](#delegation-budget)
+Spend each subtask on the cheapest model that can do it reliably, and put the strongest reasoning where one decision changes everything after it. The main thread stays the integrator and owns the result. Delegation has a cost (handoff, duplicated context, a second thing to verify), so it has to buy something: lower cost, a stronger view of the bottleneck, or real parallelism.
 
-## Principle
+Delegate through `invoke_subagent` with a bundled role. Do not start `/swarm` unprompted.
 
-Keep the current main model as integrator. Use bundled plugin subagents via `invoke_subagent` only when a different capability/cost tier or isolated context materially helps.
+## Models this harness offers
 
-Do not spawn subagents (or start `/swarm`) merely to imitate a team. Handoff and duplicate context are costs.
+Antigravity subagents are routed by tier, not by model ID: `invoke_subagent` and agent files accept `inherit`, `flash_lite`, `flash`, and `pro`. Roles are bound to tiers, so they follow new releases without edits to the plugin.
 
-This plugin provides role subagents (`agents/high-agency-*.md`) with Antigravity model tiers (`flash_lite`, `flash`, `pro`) and desired effort levels in frontmatter. Those are compatibility defaults, not immutable model-version pins. If a requested tier is unavailable or restricted, follow the explicit fallback chain and continue.
+| Tier | Observed mapping (agy 1.5.13+, reviewed 2026-12-31) | Good at |
+|---|---|---|
+| `flash_lite` | Gemini 3.5 Flash-Lite | fast, cheap, deterministic read-heavy work |
+| `flash` | Gemini 4 Hydrogen (High) | everyday implementation |
+| `pro` | Gemini 4 Hydrogen (XHigh) | hard reasoning |
+| `inherit` | the parent conversation's model | staying on the model the user chose |
 
-## Tier schema and model selection
+The mapping is a snapshot reported by users of the CLI, not a contract. It depends on the Antigravity surface, client version, account, and quota, and earlier clients mapped `flash` and `pro` to the same older model. Trust what the running session reports over this table and over anything remembered from training. When the main conversation already runs a stronger model than a tier maps to, `inherit` is the stronger choice.
 
-1. Before the first delegation in each task, inspect the live `invoke_subagent` tool schema in the current Antigravity session. Standard tier-only schemas expose `Model` as an enum of `inherit`, `flash_lite`, `flash`, and `pro`. Reuse that inspection within the task and refresh after an account/client change or a rejected dispatch.
-2. When `invoke_subagent` exposes an alias/tier-only schema (`inherit`, `flash_lite`, `flash`, `pro`), select the appropriate supported tier (`flash_lite`, `flash`, or `pro`) rather than passing an arbitrary versioned model string that the enum rejects. Pass an **exact model ID only when the schema allows it**. Keep the role's tool restrictions and bounded task intact. Do not write discovered model strings back into the installed plugin or global settings.
-3. Do not assume a versionless tier alias guarantees the globally newest model release: `inherit` reuses the parent conversation's model, and tier mappings depend on the active Antigravity surface, account, and quota. Without explicit host serving metadata, report latest availability unverified; never fabricate a full model ID from memory.
-4. Respect user-selected session models (`Model Selection` in Antigravity) and workspace policies. Do not silently mutate `~/.gemini/antigravity-cli/settings.json` or `~/.gemini/config/config.json`.
-5. Choose only effort levels supported by the host; bundled `low` / `medium` / `high` / `xhigh` values in agent frontmatter record desired policy.
-6. Use at most one refresh and one supported fallback attempt after a dispatch rejection, then continue on `inherit` (the current main model).
-7. No API key discovery, new SDK installation, paid model probe, nested `agy` session, or global config rewrite is part of this routing policy.
+## Roles
 
-## Runtime evidence
+| Role | Tier / desired effort | Tools | Use it for |
+|---|---|---|---|
+| `high-agency-scout` | `flash_lite` / low | `read_file` | mapping an unfamiliar surface without filling the main context |
+| `high-agency-verifier` | `flash_lite` / low | `read_file`, `run_command` | running named checks and reporting exactly what happened |
+| `high-agency-builder` | `flash` / medium | read + write + `run_command` | an isolated work package, written as `high-agency-unit` units |
+| `high-agency-planner` | `pro` / high | `read_file` | one hard architecture or root-cause decision |
+| `high-agency-advisor` | `pro` / medium | none | strategy across a large codebase or a long horizon, from a packet you prepare |
+| `high-agency-deep-critic` | `pro` / xhigh | none | a rare last look at a security-critical or high-impact surface |
 
-Separate input-schema inspection, latest-release freshness, account entitlement/quota, and actual `invoke_subagent` dispatch. The bundled `hooks/routing_observer.py` observes `PostToolUse` for `invoke_subagent`, recording `requested` (`model`, `model_source`, `role`, `effort`, `workspace`), plus `resolvedModel` and `modelsUsed` only when explicitly exposed by the host.
+The advisor and deep-critic carry no tools on purpose: gather the evidence first and hand over a compact packet, so the strongest reasoning goes to the bottleneck rather than to file traversal. Bundled roles do not receive `invoke_subagent`, so they cannot spawn agents of their own. The `effort` values record desired policy; the host decides what it serves.
 
-Read a conversation explicitly with:
+## Routes
+
+The preflight's `Route` names the task's main bottleneck. `Model` names the role and tier that answer it.
+
+| Route | Bottleneck | Role |
+|---|---|---|
+| `DIRECT` | none; the main thread is the right worker | current main model |
+| `CHEAP DELEGATE` | broad read-only mapping, deterministic search, command and test reporting | scout or verifier |
+| `BUILDER` | an isolated package where delegation saves context or runs in parallel | builder |
+| `STRONG REASONING` | ambiguous architecture, a high-impact boundary, a root cause that decides the implementation | planner |
+| `FRONTIER ESCALATION` | codebase-wide or long-horizon strategy, or reasoning that stronger attempts did not resolve | advisor; deep-critic for the rare capability-critical case |
+
+A non-DIRECT route is a decision to dispatch (`TypeName: "high-agency-..."`), so dispatch before doing that thinking yourself. If later evidence changes what is needed, say so and act on it; the first preflight stays as written.
+
+## Unit tiers
+
+`high-agency-unit` grades a unit T1–T4. When a unit is delegated or escalated, the tier sets the `invoke_subagent` `Model`.
+
+| Tier | Writer | Tier / effort |
+|---|---|---|
+| T1 mechanical | main thread; bulk edits → `high-agency-builder` | `flash` / low |
+| T2 standard | main thread or `high-agency-builder` | `flash` / medium (the role default) |
+| T3 hard | `high-agency-builder` with `Model: "pro"` | `pro` / high |
+| T4 frontier | `high-agency-advisor` sketches types, signatures, invariants, and unit order; the units are then written at T2/T3 | `pro` / medium |
+
+One T3 fact makes the whole unit T3; split a unit that mixes a hard core with mechanical bulk. A unit that fails at its tier moves up one, and one question goes to one tier at a time. The advisor advises and does not write the code.
+
+## A good handoff
+
+A delegate starts cold. Give it the smallest packet that still lets it be right: the goal and the criteria it owns, the evidence it needs (facts kept apart from assumptions), its write boundary and limits, what to send back, and when to stop and return instead of exploring. For the builder, include the Impact line and the installed path of `high-agency-unit/SKILL.md`; it returns the unit report.
+
+Keep fan-out shallow. Two concurrent delegates is the normal ceiling, three only for three independent workstreams with non-overlapping writes. Use `Workspace: "share"` only when parallel writers need isolated working trees.
+
+## What the runtime decides
+
+- `Model` is an enum. Pass a tier, not a versioned model string, unless the live `invoke_subagent` schema says otherwise; inspect it instead of assuming.
+- The session model the user selected and workspace policies are intentional. Never rewrite `~/.gemini/antigravity-cli/settings.json` or `~/.gemini/config/config.json`, and never write a discovered model string into the plugin.
+- Routing needs no API key, SDK install, paid model probe, or nested `agy` session.
+
+## When a tier is unavailable
+
+Do not block the task on a preferred tier or on quota. Fall back once along the chain, then continue on `inherit` and say so.
+
+- scout / verifier: `flash_lite` → `flash` → `inherit`
+- builder (T1/T2): `flash` → `inherit`
+- planner / builder (T3): `pro` → `inherit`
+- advisor / deep-critic: `pro` → `inherit`
+
+## Evidence
+
+The tier you requested, the model the host resolved, and the model that actually served the work are three different facts. `hooks/routing_observer.py` records what the host exposes for `invoke_subagent` (`requested`, plus `resolvedModel` and `modelsUsed` when present); read it with:
 
 ```sh
 python "<plugin-root>/hooks/routing_observer.py" --report --conversation-id "<conversation-id>"
 ```
 
-`--report` alone reports adapter capabilities and leaves current-conversation observations `unverified`. Missing host fields stay `unverified`; neither `resolvedModel` nor `modelsUsed` is reconstructed from subagent prose or the parent hook's `modelName`.
+Fields the host does not expose stay UNVERIFIED, and a route counts as executed only when the role was actually dispatched. `high-agency-doctor` reports the same evidence read-only.
 
-## Available roles
+## Sources
 
-| Role | Model tier / desired effort | Tools | Use |
-|---|---|---|---|
-| `high-agency-scout` | `flash_lite` / low | `read_file` | broad read-only mapping, symbol/file inventory, dependency path discovery |
-| `high-agency-verifier` | `flash_lite` / low | `read_file`, `run_command` | targeted test execution, command results, deterministic verification reporting |
-| `high-agency-builder` | `flash` / medium (`pro` on T3) | `read_file`, `edit_file`, `write_file`, `run_command` | isolated implementation unit when delegation saves context or enables parallel work |
-| `high-agency-planner` | `pro` / high | `read_file` | complex architecture, ambiguous cross-system decisions, difficult root-cause reasoning |
-| `high-agency-advisor` | `pro` / medium | `[]` (tool-free) | ambitious codebase-wide strategy, long-horizon planning, T4 unit sketches |
-| `high-agency-deep-critic` | `pro` / xhigh | `[]` (tool-free) | rare final escalation for security/high-impact/long-horizon hard reasoning |
-
-## Unified-preflight routing principle
-
-The parent skill emits one unified five-line preflight before the first mutation. For a non-DIRECT route, actually dispatch the matching bundled role named in `Model` via `invoke_subagent` (`TypeName: "high-agency-..."`); merely stating that `pro` or `flash_lite` would help does not count as executed routing. If execution stays on the main thread, record that execution stayed on the current model.
-
-`high-agency-advisor` and `high-agency-deep-critic` are deliberately **tool-free one-shot reasoners**: the main thread or `high-agency-scout` (`flash_lite`) gathers a compact evidence packet first, and the tool-free `pro` advisor/critic reasons strictly over that packet without spending frontier tokens on file traversal.
-
-## Stage guidance
-
-### Planning
-
-- Local/obvious: main thread; no planner.
-- Normal multi-step: current main model with a short working plan.
-- Large unfamiliar repo: `high-agency-scout` (`flash_lite`), then main thread.
-- Everyday complex architecture or hard root cause: `high-agency-planner` (`pro` / high).
-- Ambitious codebase-wide or long-horizon strategy: gather evidence with main/scout, then `high-agency-advisor` (`pro` / medium, tool-free) on a bounded packet.
-- Capability-critical security/invariant review: `high-agency-deep-critic` (`pro` / xhigh, tool-free) on a bounded packet, rarely.
-
-### Implementation
-
-- Small/local: main thread directly.
-- Isolated work package or parallel independent component: `high-agency-builder`, following `high-agency-unit` and returning its 5-line unit report. Use `Workspace: "share"` in `invoke_subagent` only when parallel writers need isolated working trees; otherwise keep `Workspace: "inherit"` with non-overlapping write boundaries.
-- Keep integration, git branching/commits/PRs, and final acceptance in the main thread.
-
-### Unit tiers
-
-`high-agency-unit` grades each unit T1–T4 by its hardest fact. When a unit is delegated or escalated, the tier sets the `invoke_subagent` `Model`:
-
-| Tier | Writer | Model / effort | Independent check |
-|---|---|---|---|
-| T1 mechanical | main thread; bulk → `high-agency-builder` | `flash` / low | `high-agency-verifier` (`flash_lite`) when a command proves it |
-| T2 standard | main thread or `high-agency-builder` | `flash` / medium (frontmatter default) | main thread or verifier |
-| T3 hard | `high-agency-builder` with `Model: "pro"` | `pro` / high | verifier runs the unit's check; main thread checks the diff against the checklist |
-| T4 frontier | `high-agency-advisor` sketches; units then run as T2/T3 | `pro` / medium; `high-agency-deep-critic` (`pro` / xhigh) only for capability-critical final review | per the units' own tiers |
-
-- The hardest fact decides: one T3 fact makes the whole unit T3. If a unit mixes a T3 core with T1 bulk, split it.
-- Escalate one tier after one fix and one retest fail; two failed T3 fixes sharing a premise go to the T4 `high-agency-advisor` with a compact packet (reproduction, failed hypotheses, shared belief). Never run two tiers on the same question.
-- The tool-free advisor never writes code: it returns types, signatures, invariants, and unit order, and `flash` or `pro` implements against that sketch.
-
-## Explicit fallback chains
-
-Do not block the task if a preferred subagent tier is unavailable or out of quota:
-
-- **scout / verifier:** `flash_lite` (low) → `flash` (low/medium) → `inherit` (current main model)
-- **builder (T1/T2):** `flash` (medium) → `inherit` (current main model)
-- **planner / builder (T3):** `pro` (high) → `inherit` (current main model)
-- **advisor / deep-critic (T4):** `pro` (medium/xhigh) → `inherit` (current main model)
-
-Never start `/swarm` unprompted as a fallback mechanism; use ordinary bounded `invoke_subagent` calls or stay in the main thread.
-
-## Delegation budget
-
-Keep orchestration shallow:
-
-- Default to **at most 2 concurrent delegated agents**.
-- Use 3 only for 3 clearly independent workstreams with non-overlapping writes.
-- Bundled High Agency agents intentionally do not receive `invoke_subagent`, preventing recursive subagent trees.
-
-## Handoff packet
-
-Give each delegated role the smallest self-contained packet that preserves correctness:
-
-1. **Goal** — one bounded question or deliverable tied to the authorized outcome and observable acceptance conditions.
-2. **Evidence** — exact file paths/excerpts, symbols, errors, or observations needed; separate facts from assumptions.
-3. **Constraints** — Impact budget, write boundary, allowed verification scope, and (for `high-agency-builder`) the installed path to `high-agency-unit/SKILL.md`.
-4. **Expected return** — concise findings, strategy sketch, or the 5-line `high-agency-unit` report (`Unit` / `Files` / `Check` / `Cut` / `Open`).
-5. **Stop condition** — return instead of exploring beyond the delegated surface; surface unresolved material decisions under `Open`.
+Tier mapping reviewed 2026-12-31 from public reports against the Antigravity CLI issue tracker (`google-antigravity/antigravity-cli` #1496, #1551) and the Google AI developer forum. They describe observed behavior on specific client versions, not a documented guarantee.

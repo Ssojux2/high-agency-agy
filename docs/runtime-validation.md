@@ -39,3 +39,15 @@ python plugins/high-agency/scripts/diagnose_hooks.py
 | `configured_interpreter` fails (`python` missing or `< 3.10`) | Antigravity runs hook commands via `sh -c` (Unix) or `cmd /c` (Windows). Ensure `python` on the inherited `PATH` points to Python 3.10+. |
 | Long response hides `Impact:` or `<!-- high-agency:continue -->` | Antigravity compacts `transcript.jsonl` with `truncated_fields`; `state_store.canonical_transcript_path` automatically resolves paired `transcript_full.jsonl` files when present. |
 | Stop hook does not block `Ctrl+C` or errors | Intentional: `stop_loop.py` checks `terminationReason` and immediately returns `{"decision": "stop"}` unless `terminationReason` is `NO_TOOL_CALL` (or omitted). |
+
+## 0.18.0 goal-first guidance checks (2026-12-31)
+
+This release rewrites the skills and role prompts as goal statements and records the current tier mapping in the routing reference. `hooks.json`, the hook scripts, role tier/effort metadata, the five-line preflight block, and the continuation marker are unchanged.
+
+Local Linux checks with Python 3.13:
+
+- Regression suite: 39 tests, all passed.
+- Instruction contract: `tests/test_guidance_contract.py` feeds the skill's own preflight example to the Impact hook's parser and the skill's continuation marker to the Stop hook's parser, so the instructions cannot drift from what the hooks read. It also keeps the three guidance skills free of numbered procedures and checklists. `tests/test_routing_profiles.py` checks the role tier/effort pairs, tool boundaries, routes, unit tiers, and fallback chains.
+- Hook launcher diagnostic: `plugins/high-agency/scripts/diagnose_hooks.py --agy-version 1.5.19` passed in its isolated temporary repository.
+
+Not run: `scripts/validate_agy_plugin.py` and `agy plugin validate --strict`, because no `agy` CLI was available where this change was made. The tier mapping in the routing reference comes from public user reports against specific client versions, not from a run of this plugin. These checks do not show that goal-first guidance produces better results than the 0.17.0 playbooks; that needs the `evals/` scenarios run with matched models and budgets.
